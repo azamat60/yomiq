@@ -5,16 +5,22 @@ import {
   Bike,
   BookOpen,
   ArrowUp,
+  Calendar,
   Camera,
+  ChartSpline,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleCheck,
   Clock,
   X,
   Dumbbell,
+  Ellipsis,
   Footprints,
   History,
   Info,
+  List,
   Mic,
   Moon,
   Pencil,
@@ -23,6 +29,7 @@ import {
   RotateCcw,
   Scale,
   Search,
+  Settings,
   Sparkles,
   Star,
   Sun,
@@ -78,6 +85,15 @@ export const IconSend = icon(ArrowUp, 'IconSend');
 export const IconHistory = icon(History, 'IconHistory');
 export const IconLibrary = icon(Images, 'IconLibrary');
 export const IconClose = icon(X, 'IconClose');
+export const IconChevronUp = icon(ChevronUp, 'IconChevronUp');
+export const IconChevronDown = icon(ChevronDown, 'IconChevronDown');
+export const IconSettings = icon(Settings, 'IconSettings');
+export const IconCalendar = icon(Calendar, 'IconCalendar');
+export const IconChart = icon(ChartSpline, 'IconChart');
+export const IconList = icon(List, 'IconList');
+export const IconMore = icon(Ellipsis, 'IconMore');
+export const IconWeight = icon(Scale, 'IconWeight');
+export const IconWorkout = icon(Dumbbell, 'IconWorkout');
 
 export const IconBreakfast = icon(Sunrise, 'IconBreakfast');
 export const IconLunch = icon(Sun, 'IconLunch');

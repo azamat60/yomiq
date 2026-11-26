@@ -283,3 +283,50 @@ export type Insight = {
   turns: InsightTurn[];
   createdAt: number;
 };
+
+// ---------- body weight ----------
+
+export type WeightLog = {
+  /** Local calendar day — one weigh-in per day, saving again replaces it. */
+  date: string;
+  kg: number;
+  createdAt: number;
+};
+
+// ---------- workouts ----------
+
+export const DAY_COLOR = {
+  teal: 'teal',
+  violet: 'violet',
+  orange: 'orange',
+  sky: 'sky',
+  rose: 'rose',
+} as const;
+export type DayColor = keyof typeof DAY_COLOR;
+
+/** One snapshot of an exercise's working sets. A new date means progress, not an edit. */
+export type ExerciseSet = {
+  date: string;
+  sets: number;
+  /** Null when the load is not a plain number, e.g. "stack + 40" lives in note. */
+  weight: number | null;
+  /** Free text so ranges like "8-10" survive. */
+  reps: string;
+  note: string;
+};
+
+export type Exercise = {
+  id: string;
+  name: string;
+  /** Oldest first; the last element is the current working set. */
+  log: ExerciseSet[];
+};
+
+export type WorkoutDay = {
+  id: string;
+  name: string;
+  color: DayColor;
+  order: number;
+  exercises: Exercise[];
+  createdAt: number;
+};

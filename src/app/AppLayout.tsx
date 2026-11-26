@@ -6,7 +6,7 @@ import { useTodayRollover } from '@/shared/lib/useTodayRollover';
 import { useAppStore } from '@/shared/store/app';
 import { useT } from '@/shared/i18n';
 import { SplashScreen } from '@/shared/ui/SplashScreen';
-import { IconCoach, IconDiary, IconPlus, IconStar, IconUser } from '@/shared/ui/icons';
+import { IconDiary, IconPlus, IconStar, IconWeight, IconWorkout } from '@/shared/ui/icons';
 import { CaptureFlow } from '@/features/capture/CaptureFlow';
 import { useFavoritePhotos } from '@/features/favorites/useFavoritePhotos';
 
@@ -24,11 +24,12 @@ export function AppLayout() {
         </Suspense>
       </main>
 
-      {/* Five columns, not four: the capture button has to sit in the middle cell. */}
+      {/* Five columns, not four: the capture button has to sit in the middle cell.
+          Coach is hidden for now and Profile lives behind the diary's settings button. */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg-elevated/85 backdrop-blur-xl">
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1">
           <Tab to="/" label={t.nav.diary} Icon={IconDiary} />
-          <Tab to="/coach" label={t.nav.coach} Icon={IconCoach} />
+          <Tab to="/weight" label={t.nav.weight} Icon={IconWeight} />
 
           <div className="flex justify-center">
             <button
@@ -43,8 +44,8 @@ export function AppLayout() {
             </button>
           </div>
 
+          <Tab to="/workouts" label={t.nav.workouts} Icon={IconWorkout} />
           <Tab to="/favorites" label={t.nav.foods} Icon={IconStar} />
-          <Tab to="/profile" label={t.nav.profile} Icon={IconUser} />
         </div>
         <div className="h-safe-bottom" />
       </nav>

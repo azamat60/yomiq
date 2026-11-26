@@ -10,6 +10,12 @@ import { lazyChunk } from '@/shared/lib/lazyChunk';
 const CoachPage = lazyChunk(() =>
   import('@/features/coach/CoachPage').then((module) => ({ default: module.CoachPage })),
 );
+const WeightPage = lazyChunk(() =>
+  import('@/features/weight/WeightPage').then((module) => ({ default: module.WeightPage })),
+);
+const WorkoutsPage = lazyChunk(() =>
+  import('@/features/workouts/WorkoutsPage').then((module) => ({ default: module.WorkoutsPage })),
+);
 const FavoritesPage = lazyChunk(() =>
   import('@/features/favorites/FavoritesPage').then((module) => ({ default: module.FavoritesPage })),
 );
@@ -23,6 +29,8 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <DiaryPage /> },
           { path: '/coach', element: <CoachPage /> },
+          { path: '/weight', element: <WeightPage /> },
+          { path: '/workouts', element: <WorkoutsPage /> },
           { path: '/favorites', element: <FavoritesPage /> },
           { path: '/profile', element: <ProfilePage /> },
         ],

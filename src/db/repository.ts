@@ -1,7 +1,11 @@
 import { db } from './schema';
 import {
+  DAY_COLOR,
   PROFILE_ID,
+  type DayColor,
   type Draft,
+  type Exercise,
+  type ExerciseSet,
   type Entry,
   type Favorite,
   type FavoritePhoto,
@@ -10,8 +14,10 @@ import {
   type InsightTurn,
   type Macros,
   type Profile,
+  type WeightLog,
+  type WorkoutDay,
 } from './types';
-import { portionMacros, sumMacros } from '@/shared/lib/nutrition';
+import { calculateTargets, portionMacros, sumMacros } from '@/shared/lib/nutrition';
 import { defaultEatenAt, toDateKey } from '@/shared/lib/date';
 
 /**
@@ -256,25 +262,180 @@ export async function deleteInsight(id: string): Promise<void> {
   await db.insights.delete(id);
 }
 
+// ---------- body weight ----------
+
+export function listWeights(): Promise<WeightLog[]> {
+  return db.weights.orderBy('date').reverse().toArray();
+}
+
+export async function saveWeight(date: string, kg: number): Promise<void> {
+  await db.weights.put({ date, kg, createdAt: Date.now() });
+  await syncProfileWeight();
+}
+
+export async function deleteWeight(date: string): Promise<WeightLog | undefined> {
+  const log = await db.weights.get(date);
+  if (!log) return undefined;
+
+  await db.weights.delete(date);
+  await syncProfileWeight();
+
+  return log;
+}
+
+export async function restoreWeight(log: WeightLog): Promise<void> {
+  await db.weights.put(log);
+  await syncProfileWeight();
+}
+
+/**
+ * The latest weigh-in is the user's weight, so targets follow it the same way
+ * they follow a body-stats edit — unless the user set targets by hand.
+ */
+async function syncProfileWeight(): Promise<void> {
+  const [profile, latest] = await Promise.all([getProfile(), db.weights.orderBy('date').last()]);
+  if (!profile || !latest || latest.kg === profile.weightKg) return;
+
+  const body = { ...profile, weightKg: latest.kg };
+  await updateProfile(
+    profile.targetsOverridden
+      ? { weightKg: latest.kg }
+      : { weightKg: latest.kg, targets: calculateTargets(body) },
+  );
+}
+
+// ---------- workouts ----------
+
+const DAY_COLORS = Object.keys(DAY_COLOR) as DayColor[];
+
+export function listWorkoutDays(): Promise<WorkoutDay[]> {
+  return db.workoutDays.orderBy('order').toArray();
+}
+
+export async function addWorkoutDay(name: string): Promise<string> {
+  const last = await db.workoutDays.orderBy('order').last();
+  const order = last ? last.order + 1 : 0;
+  const day: WorkoutDay = {
+    id: newId(),
+    name: name.trim(),
+    color: DAY_COLORS[order % DAY_COLORS.length],
+    order,
+    exercises: [],
+    createdAt: Date.now(),
+  };
+
+  await db.workoutDays.add(day);
+
+  return day.id;
+}
+
+export async function renameWorkoutDay(id: string, name: string): Promise<void> {
+  await db.workoutDays.update(id, { name: name.trim() });
+}
+
+export async function deleteWorkoutDay(id: string): Promise<WorkoutDay | undefined> {
+  const day = await db.workoutDays.get(id);
+  if (day) await db.workoutDays.delete(id);
+
+  return day;
+}
+
+/** Puts a day back whole — also how exercise deletes are undone. */
+export async function restoreWorkoutDay(day: WorkoutDay): Promise<void> {
+  await db.workoutDays.put(day);
+}
+
+async function modifyDay(id: string, change: (day: WorkoutDay) => WorkoutDay): Promise<WorkoutDay | undefined> {
+  return db.transaction('rw', db.workoutDays, async () => {
+    const day = await db.workoutDays.get(id);
+    if (!day) return undefined;
+
+    await db.workoutDays.put(change(day));
+
+    return day;
+  });
+}
+
+export async function addExercise(dayId: string, name: string, set: ExerciseSet): Promise<void> {
+  const exercise: Exercise = { id: newId(), name: name.trim(), log: [set] };
+  await modifyDay(dayId, (day) => ({ ...day, exercises: [...day.exercises, exercise] }));
+}
+
+export async function updateExercise(
+  dayId: string,
+  exerciseId: string,
+  name: string,
+  set: ExerciseSet,
+): Promise<void> {
+  await modifyDay(dayId, (day) => ({
+    ...day,
+    exercises: day.exercises.map((exercise) =>
+      exercise.id === exerciseId ? { ...exercise, name: name.trim(), log: appendSet(exercise.log, set) } : exercise,
+    ),
+  }));
+}
+
+/** Same numbers are a rename, same day is a correction, a new day is progress. */
+function appendSet(log: ExerciseSet[], set: ExerciseSet): ExerciseSet[] {
+  const last = log.at(-1);
+  if (!last) return [set];
+
+  if (sameSet(last, set)) return log;
+
+  if (last.date === set.date) return [...log.slice(0, -1), set];
+
+  return [...log, set];
+}
+
+function sameSet(a: ExerciseSet, b: ExerciseSet): boolean {
+  return a.sets === b.sets && a.weight === b.weight && a.reps === b.reps && a.note === b.note;
+}
+
+/** Returns the day as it was, so undo restores the exercise in place. */
+export function deleteExercise(dayId: string, exerciseId: string): Promise<WorkoutDay | undefined> {
+  return modifyDay(dayId, (day) => ({
+    ...day,
+    exercises: day.exercises.filter((exercise) => exercise.id !== exerciseId),
+  }));
+}
+
+export async function moveExercise(dayId: string, exerciseId: string, offset: number): Promise<void> {
+  await modifyDay(dayId, (day) => {
+    const from = day.exercises.findIndex((exercise) => exercise.id === exerciseId);
+    const to = from + offset;
+    if (from < 0 || to < 0 || to >= day.exercises.length) return day;
+
+    const exercises = [...day.exercises];
+    const [moved] = exercises.splice(from, 1);
+    exercises.splice(to, 0, moved);
+
+    return { ...day, exercises };
+  });
+}
+
 // ---------- maintenance ----------
 
 export async function exportData(): Promise<string> {
-  const [profile, entries, favorites, insights] = await Promise.all([
+  const [profile, entries, favorites, insights, weights, workoutDays] = await Promise.all([
     getProfile(),
     db.entries.toArray(),
     db.favorites.toArray(),
     db.insights.toArray(),
+    db.weights.toArray(),
+    db.workoutDays.toArray(),
   ]);
 
   return JSON.stringify(
     {
-      version: 2,
+      version: 3,
       exportedAt: toDateKey(),
       profile,
       // Blobs cannot be serialised — photos stay on the device.
       entries: entries.map(({ photo: _photo, ...rest }) => rest),
       favorites,
       insights,
+      weights,
+      workoutDays,
     },
     null,
     2,
@@ -282,7 +443,15 @@ export async function exportData(): Promise<string> {
 }
 
 export async function clearAllData(): Promise<void> {
-  const tables = [db.profile, db.entries, db.favorites, db.insights, db.hiddenRecents];
+  const tables = [
+    db.profile,
+    db.entries,
+    db.favorites,
+    db.insights,
+    db.hiddenRecents,
+    db.weights,
+    db.workoutDays,
+  ];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((table) => table.clear()));
   });
