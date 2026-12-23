@@ -77,6 +77,12 @@ export const en = {
 
   splash: 'Loading your diary…',
 
+  dbError: {
+    title: 'Could not open your diary',
+    hint: 'Try again. If that does not help, restart your phone and check that it has free storage. Do not delete the app: your entries are stored only on this device.',
+    retry: 'Try again',
+  },
+
   ring: {
     left: 'kcal left',
     over: 'kcal over',

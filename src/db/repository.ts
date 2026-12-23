@@ -30,6 +30,12 @@ const newId = () => crypto.randomUUID();
 /** Recent and favorites match foods by name, ignoring case and stray spaces. */
 export const foodKey = (name: string) => name.trim().toLowerCase();
 
+// ---------- connection ----------
+
+export async function openDatabase(): Promise<void> {
+  await db.open();
+}
+
 // ---------- profile ----------
 
 export function getProfile(): Promise<Profile | undefined> {
